@@ -126,17 +126,15 @@ fn WatchRow(market: Handle<Market>, symbol: Rc<str>, base_len: usize, quote: Mut
 fn PriceFlash(price: f64) -> State<Color> {
     let previous = rememberMutableStateOf(|| price);
     let lit = rememberMutableStateOf(|| None::<bool>);
-    LaunchedEffectAsync(price.to_bits(), move |_| {
-        Box::pin(async move {
-            let before = previous.get();
-            previous.set(price);
-            if before == price {
-                return;
-            }
-            lit.set(Some(price > before));
-            delay(Duration::from_millis(250)).await;
-            lit.set(None);
-        })
+    LaunchedEffect(price.to_bits(), move |_| async move {
+        let before = previous.get();
+        previous.set(price);
+        if before == price {
+            return;
+        }
+        lit.set(Some(price > before));
+        delay(Duration::from_millis(250)).await;
+        lit.set(None);
     });
     let target = match lit.get() {
         Some(up) => theme::trend(up).with_alpha(0.22),

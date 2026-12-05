@@ -20,49 +20,43 @@ pub fn Feeds(market: Handle<Market>) {
     let interval = state.interval.get();
     let client = local_http_client().current();
 
-    LaunchedEffectAsync(venue, {
+    LaunchedEffect(venue, {
         let client = client.clone();
-        move |_| {
-            Box::pin(async move {
-                let pairs = client
-                    .get_text(&tickers_url(venue))
-                    .await
-                    .map_err(|error| error.to_string())
-                    .and_then(|body| parse_tickers(venue, &body).map_err(|e| e.to_string()));
-                match pairs {
-                    Ok(pairs) => market.get().set_pairs(pairs),
-                    Err(error) => {
-                        log::warn!("{} pairs: {error}", venue.name());
-                        market.get().fall_back();
-                    }
+        move |_| async move {
+            let pairs = client
+                .get_text(&tickers_url(venue))
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|body| parse_tickers(venue, &body).map_err(|e| e.to_string()));
+            match pairs {
+                Ok(pairs) => market.get().set_pairs(pairs),
+                Err(error) => {
+                    log::warn!("{} pairs: {error}", venue.name());
+                    market.get().fall_back();
                 }
-            })
-        }
-    });
-
-    LaunchedEffectAsync((venue, symbol.clone(), interval), {
-        let symbol = symbol.clone();
-        move |_| {
-            Box::pin(async move {
-                let url = candles_url(venue, &symbol, interval);
-                match client.get_text(&url).await {
-                    Ok(body) => match parse_candles(&body) {
-                        Ok(candles) => market.get().set_history(candles),
-                        Err(error) => log::warn!("{symbol} candles: {error}"),
-                    },
-                    Err(error) => log::warn!("{symbol} candles: {error}"),
-                }
-            })
-        }
-    });
-
-    LaunchedEffectAsync((), move |_| {
-        Box::pin(async move {
-            loop {
-                delay(Duration::from_secs(1)).await;
-                market.get().roll_rate();
             }
-        })
+        }
+    });
+
+    LaunchedEffect((venue, symbol.clone(), interval), {
+        let symbol = symbol.clone();
+        move |_| async move {
+            let url = candles_url(venue, &symbol, interval);
+            match client.get_text(&url).await {
+                Ok(body) => match parse_candles(&body) {
+                    Ok(candles) => market.get().set_history(candles),
+                    Err(error) => log::warn!("{symbol} candles: {error}"),
+                },
+                Err(error) => log::warn!("{symbol} candles: {error}"),
+            }
+        }
+    });
+
+    LaunchedEffect((), move |_| async move {
+        loop {
+            delay(Duration::from_secs(1)).await;
+            market.get().roll_rate();
+        }
     });
 
     #[cfg(all(feature = "web", target_arch = "wasm32"))]
