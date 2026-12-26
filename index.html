@@ -92,7 +92,7 @@
 
     async function main() {
       const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
-      const hasWebGl2 = !!document.createElement("canvas").getContext("webgl2");
+      const hasWebGl2 = "WebGL2RenderingContext" in globalThis;
       if (!hasWebGpu && !hasWebGl2) {
         throw new Error("Neither WebGPU nor WebGL2 is available in this browser.");
       }
